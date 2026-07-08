@@ -10,7 +10,7 @@ const DATABASE_URL = process.env.DATABASE_URL;
 if (DATABASE_URL) {
 	usingPostgres = true;
 	const pg = (await import('pg')).default;
-	const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 5 });
+	const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 5, ssl: { rejectUnauthorized: false } });
 	query = (text, params) => pool.query(text, params);
 	await query(`CREATE TABLE IF NOT EXISTS comments (
 		id SERIAL PRIMARY KEY,
