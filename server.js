@@ -6,11 +6,27 @@ const PORT = process.env.PORT || 3001;
 let query;
 let usingPostgres = false;
 
-const DATABASE_URL = process.env.DATABASE_URL;
-if (DATABASE_URL) {
+function getPgConfig() {
+	if (process.env.DATABASE_URL?.includes('://')) {
+		return { connectionString: process.env.DATABASE_URL };
+	}
+	if (process.env.PGHOST && process.env.PGDATABASE && process.env.PGUSER) {
+		return {
+			host: process.env.PGHOST,
+			port: parseInt(process.env.PGPORT || '5432'),
+			database: process.env.PGDATABASE,
+			user: process.env.PGUSER,
+			password: process.env.PGPASSWORD,
+		};
+	}
+	return null;
+}
+
+const pgConfig = getPgConfig();
+if (pgConfig) {
 	usingPostgres = true;
 	const pg = (await import('pg')).default;
-	const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 5, ssl: { rejectUnauthorized: false } });
+	const pool = new pg.Pool({ ...pgConfig, max: 5, ssl: { rejectUnauthorized: false } });
 	query = (text, params) => pool.query(text, params);
 	await query(`CREATE TABLE IF NOT EXISTS comments (
 		id SERIAL PRIMARY KEY,
@@ -119,5 +135,8 @@ app.use((err, req, res, next) => {
 });
 
 app.listen(PORT, () => {
-	console.log(`comments api running on http://localhost:${PORT} [${usingPostgres ? 'postgresql' : 'sqlite'}]`);
+	const mode = usingPostgres
+		? `postgresql [host=${pgConfig.connectionString ? new URL(pgConfig.connectionString).hostname : pgConfig.host}]`
+		: 'sqlite';
+	console.log(`comments api running on http://localhost:${PORT} [${mode}]`);
 });
